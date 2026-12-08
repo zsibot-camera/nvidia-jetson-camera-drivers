@@ -1,4 +1,4 @@
-# AI 一键安装指南（Thor 相机 / 深度 SDK / ZSViewer）
+# AI 一键安装指南（Thor 相机 / ZSCamera SDK / ZSViewer）
 
 > **给 AI 助手**：这是本仓库的机器可读入口。按顺序执行；每一步都有“预期输出”。
 > 输出不符时停在原地，按第 6 节排障，不要猜、不要跳步、不要自动重启整机。
@@ -15,10 +15,10 @@
 四目 OG02B10 / 四目 OG02D10（MAX96717F）**。其他平台（Orin、RV1126B）请使用
 对应仓库/交付包。
 
-> **注意**：统一 SDK 已发布为 **[ZSCamera SDK 1.0.4](https://github.com/zsibot-camera/ZSCamera_sdk/releases/tag/v1.0.4)**，
-> 同时支持 RV1126B / Orin NX / AGX Thor（本版发布 host / AGX Thor；Orin NX 生产包
-> 待板端构建验收后补发，当前继续使用 v1.0.1）。新项目优先按该 Release 的
-> `README.md` 与包内 `docs/` 安装；本文件中的 `depth_sdk-0.1.0` 流程仅用于旧版兼容。
+> **注意**：本文件只覆盖 **[ZSCamera SDK 1.0.4](https://github.com/zsibot-camera/ZSCamera_sdk/releases/tag/v1.0.4)**
+> 与 ZSViewer 2.1.4。该 SDK 支持 RV1126B / Orin NX / AGX Thor（本版发布
+> host / AGX Thor；Orin NX 生产包待板端构建验收后补发，当前继续使用 v1.0.1）。
+> 安装与集成以该 Release 的 `README.md` 和包内 `docs/` 为准。
 
 ---
 
@@ -26,19 +26,18 @@
 
 | 你要做什么 | 目标机 | 用哪个包 |
 |---|---|---|
-| 在 Thor 上跑深度 SDK / 写 C++ | Thor 板端 | `depth_sdk-0.1.0-thor-aarch64.tar.gz` |
+| 在 Thor 上跑深度 SDK / 写 C++ | Thor 板端 | `zscamera-sdk-1.0.4-linux-aarch64-agx-thor-dev.tar.gz` |
 | 在 Thor 上跑 ROS2 深度节点 | Thor 板端 | 直接 clone 本仓库，按 `双目og02d10/README.md` 装 driver + ROS |
 | 在 Thor 上看四路 ISX031 彩色出流 | Thor 板端 | 直接 clone 本仓库，按 `单目isx031/README.md` 装 driver |
 | 在 Thor 上看四路 OG02B10 彩色出流 | Thor 板端 | 直接 clone 本仓库，按 `单目og02b10/README.md` 装 driver |
 | 在 Thor 上看四路 OG02D10（MAX96717F）彩色出流 | Thor 板端 | 直接 clone 本仓库，按 `单目og02d10/README.md` 装 driver |
 | 在 Linux 上位机看图像/点云/录像 | Ubuntu 22.04+ x86_64 | `ZSViewer-2.1.4-amd64.deb` 或 AppImage（独立仓库） |
 | 在 Windows 上位机看图像/点云/录像 | Windows 10/11 x64 | `ZSViewer-2.1.4-windows-x64-setup.exe`（独立仓库） |
-| 只想快速验证相机出流 | Thor 板端 | `depth_sdk-0.1.0-thor-aarch64.tar.gz` 里的 `demo` |
+| 只想快速验证相机出流 | Thor 板端 | `zscamera-runtime-1.0.4-linux-aarch64-agx-thor.tar.gz` 里的 `zscamera_stream` |
 
 下载页：
 
-- 统一 SDK（推荐，RV1126B / Orin NX / AGX Thor；本版 host / AGX Thor）：<https://github.com/zsibot-camera/ZSCamera_sdk/releases/tag/v1.0.4>
-- Thor 深度 SDK 0.1.0（旧版，仅兼容）：<https://github.com/zsibot-camera/nvidia-jetson-camera-drivers/releases/tag/thor-depth-sdk-v0.1.0>
+- ZSCamera SDK 1.0.4（RV1126B / Orin NX / AGX Thor；本版 host / AGX Thor）：<https://github.com/zsibot-camera/ZSCamera_sdk/releases/tag/v1.0.4>
 - ZSViewer（独立交付仓库）：<https://github.com/zsibot-camera/ZSViewer-delivery/releases/tag/v2.1.4>
 
 ## 2. 确认目标机
@@ -61,17 +60,20 @@ cat /etc/os-release | head -n3
 
 ## 3. 下载并校验
 
-以 SDK 为例（版本号按实际资产替换）：
+以 ZSCamera SDK 1.0.4 为例（Thor 板端）：
 
 ```bash
 mkdir -p ~/zs-download && cd ~/zs-download
-BASE=https://github.com/zsibot-camera/nvidia-jetson-camera-drivers/releases/download
-curl -fLO "$BASE/thor-depth-sdk-v0.1.0/depth_sdk-0.1.0-thor-aarch64.tar.gz"
-curl -fLO "$BASE/thor-depth-sdk-v0.1.0/SHA256SUMS"
-sha256sum -c SHA256SUMS
+BASE=https://github.com/zsibot-camera/ZSCamera_sdk/releases/download/v1.0.4
+curl -fLO "$BASE/zscamera-sdk-1.0.4-linux-aarch64-agx-thor-dev.tar.gz"
+curl -fLO "$BASE/zscamera-runtime-1.0.4-linux-aarch64-agx-thor.tar.gz"
+curl -fLO "$BASE/zscamera-tools-1.0.4-linux-aarch64-agx-thor.tar.gz"
+curl -fLO "$BASE/SHA256SUMS"
+sha256sum -c SHA256SUMS --ignore-missing
 ```
 
-预期：`depth_sdk-0.1.0-thor-aarch64.tar.gz: OK`。
+预期：已下载的三个包各输出一行 `OK`。`--ignore-missing` 用于跳过 `SHA256SUMS`
+中未下载的 host 包。
 
 ZSViewer 使用独立交付仓库：
 
@@ -86,22 +88,32 @@ sha256sum -c SHA256SUMS --ignore-missing
 
 ## 4. 安装
 
-### 4.1 Thor 深度 SDK
+### 4.1 Thor 深度 SDK（ZSCamera SDK 1.0.4）
 
 ```bash
-tar -xzf depth_sdk-0.1.0-thor-aarch64.tar.gz
-cd depth_sdk-0.1.0
-./install.sh --check          # 只检查，不写盘
-sudo ./install.sh             # 安装到 /opt/depth_sdk
-source /etc/profile.d/depth-sdk.sh
+sudo mkdir -p /opt/zscamera
+sudo tar -xzf zscamera-runtime-1.0.4-linux-aarch64-agx-thor.tar.gz \
+    -C /opt/zscamera --strip-components=1
+sudo /opt/zscamera/bin/zscamera_stream --config /opt/zscamera/config/agx_thor.conf
 ```
 
-预期：
+预期：日志出现 UVDP 监听 `0.0.0.0:9600`，彩色约 30 fps、深度约 10 fps。
+相机驱动按第 4.4 节安装；已装好双目 OG02D10 驱动的板子可直接启动。
 
-- 自检最后一行 `结果: 检查通过`；
-- 安装最后出现 `安装完成` 与 `OK: demo 动态库全部解析`。
+公开包不随附模型/engine；启动前把本板对应的
+`las2_m_768x512_thor_fp16.engine` 放到 `/opt/zscamera/models/`，否则深度引擎
+初始化失败（彩色流不受影响）。engine 必须由本板生成，不能使用 Orin 的 engine。
 
-详细步骤（含标定、CMake 集成、深度语义）见包内 `AI-INSTALL.md`。
+诊断工具：
+
+```bash
+tar -xzf zscamera-tools-1.0.4-linux-aarch64-agx-thor.tar.gz
+./tools/bin/zscamera_probe 127.0.0.1:9600 --frames 10
+```
+
+预期：打印 `HELLO_ACK` / `META` 和各流帧数。标定只从模组 UVC1 Flash 读取；
+未标定模组会以 `calibration.valid=false` 继续出流，但彩色未校正、深度无效。
+详细步骤见包内 `docs/calibration.md` 与 `docs/build.md`。
 
 ### 4.2 Linux 上位机 ZSViewer
 
@@ -283,11 +295,11 @@ zsviewer --src auto --host 192.168.55.1
 zsviewer-cli --src auto --host 192.168.55.1 --no-gui --snapshot /tmp/zs.png
 ```
 
-### 5.2 SDK demo
+### 5.2 ZSCamera SDK 出流
 
 ```bash
 sudo fuser -v /dev/video0 /dev/video1 2>/dev/null || echo "camera free"
-sudo /opt/depth_sdk/bin/demo --config /opt/depth_sdk/config/depth_sdk_vpi.conf
+sudo /opt/zscamera/bin/zscamera_stream --config /opt/zscamera/config/agx_thor.conf
 ```
 
 预期：打印彩色/深度帧率与深度统计；`Ctrl-C` 退出。
@@ -350,9 +362,9 @@ ls -l /tmp/cam*.yuv
 | 现象 | 先检查 | 处理 |
 |---|---|---|
 | `sha256sum -c` 失败 | 下载是否完整 | 删除重下；不要使用校验失败的包 |
-| SDK 自检报架构错误 | `uname -m` | 换 Thor aarch64 包；Orin/x86 包不能混用 |
+| 运行报架构错误 | `uname -m` | 换 Thor aarch64 包；Orin/x86 包不能混用 |
 | 缺 `libnvvpi.so` / `libnvinfer.so` | `dpkg -l libnvvpi4 libnvinfer10` | JetPack 不完整；先修 JetPack，不要手装随机版本 |
-| `demo` 报 `error while loading shared libraries` | `ldd /opt/depth_sdk/bin/demo` | `source /etc/profile.d/depth-sdk.sh`；`sudo ldconfig` |
+| `zscamera_stream` 报 `error while loading shared libraries` | `ldd /opt/zscamera/bin/zscamera_stream` | 确认 JetPack 的 VPI4 / TensorRT / NVJPG 库已安装；`sudo ldconfig` |
 | 打不开 `/dev/video0/1` | `fuser -v /dev/video0 /dev/video1` | 相机被占用：用准确 PID 停掉占用进程，或停 systemd 服务 |
 | 单路相机停帧 | 服务日志 | 重启采集服务/整机；**不要**重载 serdes 驱动 |
 | 四目 ISX031 无 `/dev/video0..3` | 主启动项 overlay | 只保留 ISX031 overlay；重启后执行 `driver/load_modules.sh` |
@@ -367,7 +379,8 @@ ls -l /tmp/cam*.yuv
 | OG02D10 四路不同步 | 出流模式 | 模组自由运行，本包不订阅 FSYNC；需要同步请改用外部触发模组 |
 | 双目/四目 OG02D10、ISX031、OG02B10 同时启用 | extlinux `OVERLAYS` | 共用 MAX96712 `0x6b` / I2C12，必须按启动项选一种 |
 | TensorRT engine 反序列化失败 | engine 来源 | 必须用 Thor + TensorRT 10.16 的 engine；Orin engine 不可用 |
-| 深度全 0 / 尺度不对 | 标定文件来源 | 换成本模组随货 `stereo_calibration.json`；确认 `baseline_m`≈0.05955 |
+| 深度全 0 / 尺度不对 | META `calibration.valid` | 未标定模组会以 `calibration.valid=false` 出流且深度无效；给本模组 UVC1 Flash 写入标定，不要借用别的模组 JSON |
+| `calibration.valid=false` | 模组 Flash 记录 | 按包内 `docs/calibration.md` 写入本模组标定；未标定不影响彩色出流 |
 | ZSViewer 黑屏/图像不动 | 板端是否出流 | 先看板端帧计数/ROS 话题；不要为此改板端 VPI 后端 |
 | ZSViewer 连不上 | IP/端口 | 默认 UVDP TCP 9600；确认板和上位机同网段、防火墙放行 |
 | 深度值像“米”但差 10 倍 | 单位 | `F32_DISPARITY` 是像素视差；`z = fx * baseline / disparity` |
@@ -377,7 +390,7 @@ ls -l /tmp/cam*.yuv
 | 组件 | 版本 |
 |---|---|
 | Thor 交付包 | JetPack 7.0 / L4T R39.2.1 / TensorRT 10.16 / VPI 4.1.4 |
-| depth_sdk | 0.1.0 |
+| ZSCamera SDK | 1.0.4（runtime / dev / tools，AGX Thor） |
 | 四目 ISX031 驱动 | 首版 2026-11-18（内核 `6.8.12-1021-tegra`） |
 | 四目 OG02B10 驱动 | 首版 2026-11-19（内核 `6.8.12-1021-tegra`） |
 | 四目 OG02D10 驱动 | 首版 2026-11-19（内核 `6.8.12-1021-tegra`，MAX96712 + MAX96717F） |
@@ -390,7 +403,7 @@ ls -l /tmp/cam*.yuv
 ## 8. 机器可读清单
 
 - `delivery-manifest.json`：包名、平台、下载地址、SHA256、安装入口。
-- `Jetson AGX Thor Devkit/GMSL/双目og02d10/sdk/AI-INSTALL.md`：SDK 详细安装。
+- [ZSCamera_sdk](https://github.com/zsibot-camera/ZSCamera_sdk)：统一 SDK 的包清单、校验和、安装与标定文档。
 - `Jetson AGX Thor Devkit/GMSL/双目og02d10/README.md`：驱动 + SDK + ROS2 完整流程。
 - `Jetson AGX Thor Devkit/GMSL/单目isx031/README.md`：四目 ISX031 驱动安装与出流。
 - `Jetson AGX Thor Devkit/GMSL/单目isx031/docs/VERIFICATION.md`：四目 ISX031 上板验证记录。

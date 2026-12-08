@@ -1,28 +1,70 @@
 {
   "schema_version": 1,
-  "updated": "2026-11-11",
+  "updated": "2026-12-08",
   "repository": "zsibot-camera/nvidia-jetson-camera-drivers",
   "ai_install": "README-AI.md",
   "releases": [
     {
-      "name": "Thor 双目深度 SDK",
-      "tag": "thor-depth-sdk-v0.1.0",
-      "url": "https://github.com/zsibot-camera/nvidia-jetson-camera-drivers/releases/tag/thor-depth-sdk-v0.1.0",
-      "checksums": "https://github.com/zsibot-camera/nvidia-jetson-camera-drivers/releases/download/thor-depth-sdk-v0.1.0/SHA256SUMS",
+      "name": "ZSCamera SDK 1.0.4",
+      "repository": "zsibot-camera/ZSCamera_sdk",
+      "tag": "v1.0.4",
+      "url": "https://github.com/zsibot-camera/ZSCamera_sdk/releases/tag/v1.0.4",
+      "checksums": "https://github.com/zsibot-camera/ZSCamera_sdk/releases/download/v1.0.4/SHA256SUMS",
       "packages": [
         {
-          "file": "depth_sdk-0.1.0-thor-aarch64.tar.gz",
+          "file": "zscamera-sdk-1.0.4-linux-aarch64-agx-thor-dev.tar.gz",
           "platform": "linux",
           "arch": "aarch64",
           "target": "jetson-agx-thor",
           "kind": "sdk-dev",
-          "install_doc": "Jetson AGX Thor Devkit/GMSL/双目og02d10/sdk/AI-INSTALL.md",
-          "install": "tar -xzf depth_sdk-0.1.0-thor-aarch64.tar.gz && cd depth_sdk-0.1.0 && ./install.sh --check && sudo ./install.sh"
+          "install_doc": "https://github.com/zsibot-camera/ZSCamera_sdk/releases/tag/v1.0.4",
+          "install": "tar -xzf zscamera-sdk-1.0.4-linux-aarch64-agx-thor-dev.tar.gz && cmake -S . -B build -DCMAKE_PREFIX_PATH=$PWD/dev"
+        },
+        {
+          "file": "zscamera-runtime-1.0.4-linux-aarch64-agx-thor.tar.gz",
+          "platform": "linux",
+          "arch": "aarch64",
+          "target": "jetson-agx-thor",
+          "kind": "runtime",
+          "install_doc": "https://github.com/zsibot-camera/ZSCamera_sdk/releases/tag/v1.0.4",
+          "install": "sudo mkdir -p /opt/zscamera && sudo tar -xzf zscamera-runtime-1.0.4-linux-aarch64-agx-thor.tar.gz -C /opt/zscamera --strip-components=1"
+        },
+        {
+          "file": "zscamera-tools-1.0.4-linux-aarch64-agx-thor.tar.gz",
+          "platform": "linux",
+          "arch": "aarch64",
+          "target": "jetson-agx-thor",
+          "kind": "tools",
+          "install_doc": "https://github.com/zsibot-camera/ZSCamera_sdk/releases/tag/v1.0.4",
+          "install": "tar -xzf zscamera-tools-1.0.4-linux-aarch64-agx-thor.tar.gz && ./tools/bin/zscamera_probe 127.0.0.1:9600 --frames 10"
+        },
+        {
+          "file": "zscamera-sdk-1.0.4-linux-x86_64-host-dev.tar.gz",
+          "platform": "linux",
+          "arch": "x86_64",
+          "target": "host",
+          "kind": "sdk-dev",
+          "install_doc": "https://github.com/zsibot-camera/ZSCamera_sdk/releases/tag/v1.0.4",
+          "install": "tar -xzf zscamera-sdk-1.0.4-linux-x86_64-host-dev.tar.gz && cmake -S . -B build -DCMAKE_PREFIX_PATH=$PWD/dev"
+        },
+        {
+          "file": "zscamera-tools-1.0.4-linux-x86_64-host.tar.gz",
+          "platform": "linux",
+          "arch": "x86_64",
+          "target": "host",
+          "kind": "tools",
+          "install_doc": "https://github.com/zsibot-camera/ZSCamera_sdk/releases/tag/v1.0.4",
+          "install": "tar -xzf zscamera-tools-1.0.4-linux-x86_64-host.tar.gz && ./tools/bin/zscamera_probe --help"
         }
       ]
     }
   ],
   "related_repositories": [
+    {
+      "name": "ZSCamera_sdk",
+      "url": "https://github.com/zsibot-camera/ZSCamera_sdk",
+      "description": "统一相机与双目深度 SDK 二进制交付：C++ 头文件、预编译库、协议/标定文档"
+    },
     {
       "name": "ZSViewer-delivery",
       "url": "https://github.com/zsibot-camera/ZSViewer-delivery",
