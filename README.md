@@ -8,14 +8,15 @@
 
 ## 交付包下载
 
-> 统一 SDK 已发布：**[ZSCamera SDK 1.0.1](https://github.com/zsibot-camera/ZSCamera_sdk/releases/tag/v1.0.1)**，
-> 覆盖 RV1126B / Orin NX / AGX Thor（dev / runtime / tools）。Thor 新项目优先使用该 SDK；
+> 统一 SDK 已发布：**[ZSCamera SDK 1.0.4](https://github.com/zsibot-camera/ZSCamera_sdk/releases/tag/v1.0.4)**，
+> 覆盖 RV1126B / Orin NX / AGX Thor（dev / runtime / tools）。本版发布 host / AGX Thor 包；
+> Orin NX 生产包待板端构建验收后补发，当前继续使用 v1.0.1。Thor 新项目优先使用该 SDK；
 > 下表中的 depth_sdk 0.1.0 为旧版，仅保留兼容下载。
 
 | 交付物 | 下载 | 适用 |
 | --- | --- | --- |
-| ZSCamera SDK 1.0.1（统一 SDK） | [ZSCamera_sdk Releases](https://github.com/zsibot-camera/ZSCamera_sdk/releases/tag/v1.0.1) | RV1126B / Orin NX / AGX Thor 板端 C++ 集成与部署 |
-| Thor 深度 SDK 0.1.0（旧版） | [depth_sdk-0.1.0-thor-aarch64.tar.gz](https://github.com/zsibot-camera/nvidia-jetson-camera-drivers/releases/download/thor-depth-sdk-v0.1.0/depth_sdk-0.1.0-thor-aarch64.tar.gz) | Thor 板端 C++ 集成（建议迁移到 ZSCamera SDK 1.0.1） |
+| ZSCamera SDK 1.0.4（统一 SDK） | [ZSCamera_sdk Releases](https://github.com/zsibot-camera/ZSCamera_sdk/releases/tag/v1.0.4) | RV1126B / Orin NX / AGX Thor 板端 C++ 集成与部署（本版 host / AGX Thor） |
+| Thor 深度 SDK 0.1.0（旧版） | [depth_sdk-0.1.0-thor-aarch64.tar.gz](https://github.com/zsibot-camera/nvidia-jetson-camera-drivers/releases/download/thor-depth-sdk-v0.1.0/depth_sdk-0.1.0-thor-aarch64.tar.gz) | Thor 板端 C++ 集成（建议迁移到 ZSCamera SDK 1.0.4） |
 | ZSViewer 2.1.4 | [ZSViewer 独立交付仓库](https://github.com/zsibot-camera/ZSViewer-delivery/releases/tag/v2.1.4) | Linux / Windows 上位机 |
 | 驱动 + SDK + ROS2 | [双目 OG02D10 交付包](Jetson%20AGX%20Thor%20Devkit/GMSL/双目og02d10/) | Thor 板端完整链路 |
 | 四目 ISX031 驱动 | [四目 ISX031 驱动包](Jetson%20AGX%20Thor%20Devkit/GMSL/单目isx031/) | Thor 板端四路彩色出流 |
@@ -38,7 +39,7 @@ sha256sum -c SHA256SUMS --ignore-missing
 | Jetson AGX Thor Devkit | GMSL | 四目 OG02B10 | [四路彩色驱动包](Jetson%20AGX%20Thor%20Devkit/GMSL/单目og02b10/) |
 | Jetson AGX Thor Devkit | GMSL | 四目 OG02D10（MAX96717F） | [四路彩色驱动包](Jetson%20AGX%20Thor%20Devkit/GMSL/单目og02d10/) |
 | 上位机 Linux / Windows | — | 通用 | [ZSViewer](https://github.com/zsibot-camera/ZSViewer-delivery) RGB-D 查看 / 点云 / 抓图 / 录像（独立仓库） |
-| Thor 板端 | — | 通用 | ZSCamera SDK 1.0.1（统一 SDK，推荐）；depth_sdk 0.1.0 为旧版 |
+| Thor 板端 | — | 通用 | ZSCamera SDK 1.0.4（统一 SDK，推荐）；depth_sdk 0.1.0 为旧版 |
 
 其他平台与模组目录（Jetson AGX Orin Devkit、RLINK）暂未发布。
 

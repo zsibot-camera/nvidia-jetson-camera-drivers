@@ -15,9 +15,10 @@
 四目 OG02B10 / 四目 OG02D10（MAX96717F）**。其他平台（Orin、RV1126B）请使用
 对应仓库/交付包。
 
-> **注意**：统一 SDK 已发布为 **[ZSCamera SDK 1.0.1](https://github.com/zsibot-camera/ZSCamera_sdk/releases/tag/v1.0.1)**，
-> 同时支持 RV1126B / Orin NX / AGX Thor。新项目优先按该 Release 的 `README.md` 与包内
-> `docs/` 安装；本文件中的 `depth_sdk-0.1.0` 流程仅用于旧版兼容。
+> **注意**：统一 SDK 已发布为 **[ZSCamera SDK 1.0.4](https://github.com/zsibot-camera/ZSCamera_sdk/releases/tag/v1.0.4)**，
+> 同时支持 RV1126B / Orin NX / AGX Thor（本版发布 host / AGX Thor；Orin NX 生产包
+> 待板端构建验收后补发，当前继续使用 v1.0.1）。新项目优先按该 Release 的
+> `README.md` 与包内 `docs/` 安装；本文件中的 `depth_sdk-0.1.0` 流程仅用于旧版兼容。
 
 ---
 
@@ -36,7 +37,7 @@
 
 下载页：
 
-- 统一 SDK（推荐，RV1126B / Orin NX / AGX Thor）：<https://github.com/zsibot-camera/ZSCamera_sdk/releases/tag/v1.0.1>
+- 统一 SDK（推荐，RV1126B / Orin NX / AGX Thor；本版 host / AGX Thor）：<https://github.com/zsibot-camera/ZSCamera_sdk/releases/tag/v1.0.4>
 - Thor 深度 SDK 0.1.0（旧版，仅兼容）：<https://github.com/zsibot-camera/nvidia-jetson-camera-drivers/releases/tag/thor-depth-sdk-v0.1.0>
 - ZSViewer（独立交付仓库）：<https://github.com/zsibot-camera/ZSViewer-delivery/releases/tag/v2.1.4>
 
