@@ -20,6 +20,7 @@
 | 四目 ISX031 驱动 | [四目 ISX031 驱动包](Jetson%20AGX%20Thor%20Devkit/GMSL/单目isx031/) | Thor 板端四路彩色出流 |
 | 四目 OG02B10 驱动 | [四目 OG02B10 驱动包](Jetson%20AGX%20Thor%20Devkit/GMSL/单目og02b10/) | Thor 板端四路彩色出流 |
 | 四目 OG02D10 驱动 | [四目 OG02D10 驱动包](Jetson%20AGX%20Thor%20Devkit/GMSL/单目og02d10/) | Thor 板端四路彩色出流 |
+| Orin 四目 OG02B10 驱动 | [Orin 四目 OG02B10 驱动包](Jetson%20AGX%20Orin%20Devkit/GMSL/单目og02b10/) | AGX Orin 板端四路彩色出流（L4T R39.2.2） |
 
 每个 Release 附带 `SHA256SUMS`；仓库内驱动目录附带 `checksums.txt`，用法相同。
 下载后先校验：
@@ -36,16 +37,17 @@ sha256sum -c SHA256SUMS --ignore-missing
 | Jetson AGX Thor Devkit | GMSL | 四目 ISX031 | [四路彩色驱动包](Jetson%20AGX%20Thor%20Devkit/GMSL/单目isx031/) |
 | Jetson AGX Thor Devkit | GMSL | 四目 OG02B10 | [四路彩色驱动包](Jetson%20AGX%20Thor%20Devkit/GMSL/单目og02b10/) |
 | Jetson AGX Thor Devkit | GMSL | 四目 OG02D10（MAX96717F） | [四路彩色驱动包](Jetson%20AGX%20Thor%20Devkit/GMSL/单目og02d10/) |
+| Jetson AGX Orin Devkit | GMSL | 四目 OG02B10 | [四路彩色驱动包](Jetson%20AGX%20Orin%20Devkit/GMSL/单目og02b10/) |
 | 上位机 Linux / Windows | — | 通用 | [ZSViewer](https://github.com/zsibot-camera/ZSViewer-delivery) RGB-D 查看 / 点云 / 抓图 / 录像（独立仓库） |
 | Thor 板端 | — | 通用 | ZSCamera SDK 1.0.4（统一 SDK） |
 
-其他平台与模组目录（Jetson AGX Orin Devkit、RLINK）暂未发布。
+其他平台与模组目录（RLINK）暂未发布。
 
 ## 交付形式
 
 以二进制交付为主：内核驱动（`.ko` / `.dtbo`）、安装脚本、预编译 SDK（头文件 + 动态库 +
 TensorRT engine）、ROS2 节点，不包含算法与 C++ 源码。相机驱动按模组/拓扑独立交付；
-四目 ISX031 / OG02B10 / OG02D10 为纯驱动包，不含 SDK、ROS2、深度或标定。上位机 ZSViewer 在独立的
+四目 ISX031 / OG02B10 / OG02D10 为纯驱动包（Orin OG02B10 含开机初始化服务），不含 SDK、ROS2、深度或标定。上位机 ZSViewer 在独立的
 [ZSViewer-delivery](https://github.com/zsibot-camera/ZSViewer-delivery) 仓库交付。
 
 ---
@@ -429,11 +431,95 @@ sudo reboot
 
 ---
 
+## 快速开始：Orin GMSL 四目 OG02B10（彩色）
+
+Jetson AGX Orin Devkit 上四路 1600×1301 YUYV422，约 30 fps，同时出流。
+OG02B10 模组**自由运行**，不订阅 FSYNC，**不保证跨路曝光同步**。本包只提供
+驱动和开机初始化服务，不含 SDK、ROS2、深度或标定。
+
+> 本包自带 `serdes_core`、`nv_max96712`、`nv_max96717`、`nv_og02b10_single`
+> 四个模块，必须同批安装。内核、L4T 或载板变化后，需要按目标版本的 Orin L4T
+> 源码树重新编译，不能直接复用本包，也不能与 Thor 的 `.ko`/dtbo 混用。
+
+### 0. 系统要求
+
+| 项 | 版本 |
+|---|---|
+| 平台 | Jetson AGX Orin Devkit（P3737 A05 + P3701-0005） |
+| JetPack / L4T | L4T **R39.2.2**（`nvidia-l4t-core 39.2.2-20261112230500`） |
+| 内核 | 6.8.12-1029-tegra |
+| 拓扑 | 1× MAX96712 + 4× MAX96717F + 4× OG02B10 |
+| 初始化 | 开机服务向 i2c-2 的 MPQ77240FS `0x70/0x77` 写 `0x01=0x0F`；CAM1_RST/CAM1_PWDN 由 overlay/驱动控制 |
+
+### 1. 获取与预检
+
+```bash
+git clone https://github.com/zsibot-camera/nvidia-jetson-camera-drivers.git
+cd "nvidia-jetson-camera-drivers/Jetson AGX Orin Devkit/GMSL/单目og02b10"
+./preflight.sh
+./driver/install.sh --check
+```
+
+### 2. 安装
+
+```bash
+sudo ./driver/install.sh
+sudo reboot
+```
+
+安装脚本会备份原文件和 `extlinux.conf`，安装 4 个 `.ko`、dtbo、开机初始化服务
+和 modprobe 黑名单，并在 `DEFAULT max96712` 启动项中写入匹配本板的 `FDT` 与
+OG02B10 overlay；`LABEL primary` 保持可回退。**不要同时启用 OG02D10 / ISX031 /
+MAX96712 等共用 MAX96712 `0x6b` 的相机 overlay**，一个启动周期只保留一种拓扑。
+
+### 3. 加载与验证
+
+```bash
+cd "nvidia-jetson-camera-drivers/Jetson AGX Orin Devkit/GMSL/单目og02b10"
+sudo ./driver/load_modules.sh
+for d in /dev/video0 /dev/video1 /dev/video2 /dev/video3; do
+    v4l2-ctl -d "$d" --get-fmt-video
+done
+```
+
+四路都应为 1600×1301、YUYV，每帧 4,163,200 字节；节点名形如
+`vi-output, og02b10sgl 2-0014`。开机服务可用
+`systemctl status zscamera-og02b10-init.service` 与
+`journalctl -u zscamera-og02b10-init.service -b` 检查，正常应看到 0x70/0x77
+回读 `0x0f`、`nv_max96712 bound to 2-006b` 和 `done`。测试板未安装
+`v4l2-ctl` 时 `preflight.sh` 会给出 WARN，可用其他 V4L2 采集程序验证。
+四路并发采集示例见
+[Orin 四目 OG02B10 README](Jetson%20AGX%20Orin%20Devkit/GMSL/单目og02b10/README.md)。
+
+### 4. 节点映射与出流模式
+
+实测：video0→2-0014→vc3→D，video1→2-0013→vc2→C，video2→2-0012→vc1→B，
+video3→2-0011→vc0→A。`/dev/videoN` 编号由 Linux 分配，换载板后以 dmesg 的
+`og02b10_single 2-001x: ... probe end` 或 `vc=N` 为准。
+
+OG02B10 为自由运行模组：驱动只管理 GMSL 链路、地址翻译、寄存器初始化表合流和
+V4L2 输出，不订阅 FSYNC，四路时间戳相互独立，不宣称路间同步指标。节点短名
+`og02b10sgl` 用于避免 Tegra VI 的 32 字节 `v4l2_capability.card` 限制。
+
+### 5. 回滚
+
+```bash
+sudo ./driver/uninstall.sh
+sudo reboot
+```
+
+回滚优先恢复安装前快照（含原模块、dtbo、`extlinux.conf` 和开机初始化文件），
+停用并移除开机服务，清理 OG02B10 overlay；不会 `rmmod`/重载 `nv_max96712`、
+`nv_max9295d` 或执行 sysfs unbind/rebind。详见
+[driver/README.md](Jetson%20AGX%20Orin%20Devkit/GMSL/单目og02b10/driver/README.md)。
+
+---
+
 ## 常见问题
 
 | 现象 | 处理 |
 |---|---|
-| `preflight.sh` 报内核 / L4T 不匹配 | 本包与 JetPack 7.0（L4T R39.2.1）绑定，升级 JetPack 后需重新获取对应版本 |
+| `preflight.sh` 报内核 / L4T 不匹配 | Thor 包与 JetPack 7.x（L4T R39.2.1 / 内核 `6.8.12-1021-tegra`）绑定；Orin 四目 OG02B10 绑定 L4T R39.2.2 / 内核 `6.8.12-1029-tegra`；升级后需重新获取对应版本 |
 | 无 `/dev/video0/1` | 执行 `driver/install.sh` 后重启，再 `load_modules.sh` |
 | `install.sh` 拒绝执行 | 先跑 `sudo ./install.sh --check` 看具体哪项版本不符 |
 | `libdepth_sdk.so: cannot open shared object file` | 用 `start_depth_ros.sh` 启动，或手动 `export LD_LIBRARY_PATH=$PWD/sdk/lib` |
@@ -452,7 +538,13 @@ sudo reboot
 | OG02D10 报 `disagrees about version of symbol serdes_` | 本包四个模块未同批安装；用 `driver/install.sh` 重装后重启 |
 | OG02D10 节点 `v4l2-ctl` 报 `File name too long` | 装到了长名旧构建；使用本包 `og02d10sgl` 短名驱动 |
 | OG02D10 四路不同步 | 模组自由运行，本包不订阅 FSYNC；需要同步请改用外部触发模组 |
-| 双目/四目 OG02D10、ISX031、OG02B10 能否同时出流 | 不能；共用 MAX96712 `0x6b` / I2C12，需按启动项选一种 |
+| Orin 四目 OG02B10 没有 `/dev/video0..3` | 确认 `DEFAULT max96712`，且 `LABEL max96712` 同时含 `FDT` 和 OG02B10 overlay；查看 `systemctl status zscamera-og02b10-init.service` 与 dmesg；不要重载 serdes 驱动 |
+| Orin 四目 OG02B10 只有部分节点 | 检查四条 GMSL link（`0x1/0x2/0x4/0x8`）、模组供电和线束；不要重载 serdes 驱动 |
+| Orin 开机服务报 `MPQ77240FS ... did not accept` | 检查 `/dev/i2c-2`、`i2ctransfer` 和 0x70/0x77 电源开关；不要绕过初始化反复加载 |
+| Orin 板端没有 `v4l2-ctl` | `v4l2-ctl` 为可选工具，`preflight.sh` 给出 1 项 WARN 属正常；可安装 `v4l2-utils` 或用其他 V4L2 程序验证 |
+| Orin OG02B10 报 `Invalid module format` | 本包 `.ko` 绑定内核 `6.8.12-1029-tegra`；内核/L4T 升级后需重编，不要用 `--force` 硬装 |
+| Orin OG02B10 四路不同步 | 模组自由运行，本包不订阅 FSYNC，不保证跨路曝光同步 |
+| 双目/四目 OG02D10、ISX031、OG02B10 能否同时出流 | 不能；共用所在板的 MAX96712 `0x6b`（Thor I2C12 / Orin i2c-2），需按启动项选一种 |
 
 ## 相关仓库
 
