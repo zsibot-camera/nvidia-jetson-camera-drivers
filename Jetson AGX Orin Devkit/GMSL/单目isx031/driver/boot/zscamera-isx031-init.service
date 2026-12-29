@@ -1,0 +1,13 @@
+[Unit]
+Description=ZSCamera AGX Orin ISX031 quad camera bring-up
+Documentation=file:///usr/local/sbin/zscamera-isx031-init.sh
+After=local-fs.target systemd-udevd.service systemd-udev-trigger.service systemd-modules-load.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/zscamera-isx031-init.sh
+RemainAfterExit=yes
+TimeoutStartSec=150
+
+[Install]
+WantedBy=multi-user.target

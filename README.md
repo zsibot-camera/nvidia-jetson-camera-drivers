@@ -21,6 +21,7 @@
 | 四目 OG02B10 驱动 | [四目 OG02B10 驱动包](Jetson%20AGX%20Thor%20Devkit/GMSL/单目og02b10/) | Thor 板端四路彩色出流 |
 | 四目 OG02D10 驱动 | [四目 OG02D10 驱动包](Jetson%20AGX%20Thor%20Devkit/GMSL/单目og02d10/) | Thor 板端四路彩色出流 |
 | Orin 四目 OG02B10 驱动 | [Orin 四目 OG02B10 驱动包](Jetson%20AGX%20Orin%20Devkit/GMSL/单目og02b10/) | AGX Orin 板端四路彩色出流（L4T R39.2.2） |
+| Orin 四目 ISX031 驱动 | [Orin 四目 ISX031 驱动包](Jetson%20AGX%20Orin%20Devkit/GMSL/单目isx031/) | AGX Orin 板端四路彩色出流（L4T R39.2.2，FSYNC 同步） |
 
 每个 Release 附带 `SHA256SUMS`；仓库内驱动目录附带 `checksums.txt`，用法相同。
 下载后先校验：
@@ -38,6 +39,7 @@ sha256sum -c SHA256SUMS --ignore-missing
 | Jetson AGX Thor Devkit | GMSL | 四目 OG02B10 | [四路彩色驱动包](Jetson%20AGX%20Thor%20Devkit/GMSL/单目og02b10/) |
 | Jetson AGX Thor Devkit | GMSL | 四目 OG02D10（MAX96717F） | [四路彩色驱动包](Jetson%20AGX%20Thor%20Devkit/GMSL/单目og02d10/) |
 | Jetson AGX Orin Devkit | GMSL | 四目 OG02B10 | [四路彩色驱动包](Jetson%20AGX%20Orin%20Devkit/GMSL/单目og02b10/) |
+| Jetson AGX Orin Devkit | GMSL | 四目 ISX031 | [四路彩色驱动包](Jetson%20AGX%20Orin%20Devkit/GMSL/单目isx031/) |
 | 上位机 Linux / Windows | — | 通用 | [ZSViewer](https://github.com/zsibot-camera/ZSViewer-delivery) RGB-D 查看 / 点云 / 抓图 / 录像（独立仓库） |
 | Thor 板端 | — | 通用 | ZSCamera SDK 1.0.4（统一 SDK） |
 
@@ -47,7 +49,7 @@ sha256sum -c SHA256SUMS --ignore-missing
 
 以二进制交付为主：内核驱动（`.ko` / `.dtbo`）、安装脚本、预编译 SDK（头文件 + 动态库 +
 TensorRT engine）、ROS2 节点，不包含算法与 C++ 源码。相机驱动按模组/拓扑独立交付；
-四目 ISX031 / OG02B10 / OG02D10 为纯驱动包（Orin OG02B10 含开机初始化服务），不含 SDK、ROS2、深度或标定。上位机 ZSViewer 在独立的
+四目 ISX031 / OG02B10 / OG02D10 为纯驱动包（Orin OG02B10/ISX031 含开机初始化服务），不含 SDK、ROS2、深度或标定。上位机 ZSViewer 在独立的
 [ZSViewer-delivery](https://github.com/zsibot-camera/ZSViewer-delivery) 仓库交付。
 
 ---
@@ -515,11 +517,100 @@ sudo reboot
 
 ---
 
+## 快速开始：Orin GMSL 四目 ISX031（彩色）
+
+Jetson AGX Orin Devkit 上四路 1920×1536 YUYV422，约 30 fps，同时出流。
+同步由 MAX96712 内部 FSYNC 30 Hz（GPIO ID 8）经 GMSL2 backchannel 到串行器
+MFP8 产生，**不需要外部触发引脚**。本包只提供驱动和开机初始化服务，不含 SDK、
+ROS2、深度或标定。
+
+> 本包自带 `serdes_core`、`nv_max96712`、`nv_max96717`、`nv_isx031_single`
+> 四个模块，必须同批安装。内核、L4T 或载板变化后，需要按目标版本的 Orin L4T
+> 源码树重新编译，不能直接复用本包，也不能与 Thor 的 `.ko`/dtbo 混用。
+
+### 0. 系统要求
+
+| 项 | 版本 |
+|---|---|
+| 平台 | Jetson AGX Orin Devkit（P3737 A05 + P3701-0005） |
+| JetPack / L4T | L4T **R39.2.2**（`nvidia-l4t-core 39.2.2-20261112230500`） |
+| 内核 | 6.8.12-1029-tegra |
+| 拓扑 | 1× MAX96712 + 4× MAX96717 + 4× ISX031 |
+| 初始化 | 开机服务向 i2c-2 的 MPQ77240FS `0x70/0x77` 写 `0x01=0x0F`；CAM1_RST/CAM1_PWDN 由 overlay/驱动控制 |
+
+### 1. 获取与预检
+
+```bash
+git clone https://github.com/zsibot-camera/nvidia-jetson-camera-drivers.git
+cd "nvidia-jetson-camera-drivers/Jetson AGX Orin Devkit/GMSL/单目isx031"
+./preflight.sh
+./driver/install.sh --check
+```
+
+### 2. 安装
+
+```bash
+sudo ./driver/install.sh
+sudo reboot
+```
+
+安装脚本会备份原文件和 `extlinux.conf`，安装 4 个 `.ko`、dtbo、开机初始化服务
+和 modprobe 黑名单，并在 `DEFAULT isx031` 启动项中写入匹配本板的 `FDT` 与
+ISX031 overlay；原有 `LABEL max96712`（OG02B10）和 `LABEL primary` 保持可回退。
+**不要同时启用 OG02B10 / OG02D10 / MAX96712 等共用 MAX96712 `0x6b` 的相机
+overlay**，一个启动周期只保留一种拓扑；若此前装过其他 Orin 相机包，建议先执行
+其 `uninstall.sh` 并重启。
+
+### 3. 加载与验证
+
+```bash
+cd "nvidia-jetson-camera-drivers/Jetson AGX Orin Devkit/GMSL/单目isx031"
+sudo ./driver/load_modules.sh
+for d in /dev/video0 /dev/video1 /dev/video2 /dev/video3; do
+    v4l2-ctl -d "$d" --get-fmt-video
+done
+```
+
+四路都应为 1920×1536、YUYV，每帧 5,898,240 字节；30 帧 176,947,200 字节；
+节点名形如 `vi-output, isx031sgl 2-0014`。开机服务可用
+`systemctl status zscamera-isx031-init.service` 与
+`journalctl -u zscamera-isx031-init.service -b` 检查，正常应看到 0x70/0x77
+回读 `0x0f`、`nv_max96712 bound to 2-006b`、四条 `isx031 sensor 2-001x bound`
+和 `done`。测试板未安装 `v4l2-ctl` 时 `preflight.sh` 会给出 WARN，可用其他
+V4L2 采集程序验证。四路并发采集示例见
+[Orin 四目 ISX031 README](Jetson%20AGX%20Orin%20Devkit/GMSL/单目isx031/README.md)。
+
+### 4. 节点映射与同步
+
+实测：video0→2-0014→vc3→D，video1→2-0013→vc2→C，video2→2-0012→vc1→B，
+video3→2-0011→vc0→A。`/dev/videoN` 编号由 Linux 分配，换载板后以 dmesg 的
+`isx031_single 2-001x: ... probe end` 或 `vc=N` 为准。串行器上电地址 0x40，
+运行地址 0x41..0x44；sensor 真实地址 0x1a，通过 `0x11..0x14` 代理访问。
+
+同步为解串器内部 FSYNC 30 Hz（GPIO ID 8）→ GMSL2 backchannel → MAX96717
+MFP8 → ISX031；模组保持 `SG_MODE=1`，串行器引脚不改。验证数据：四路各 150 帧
+全部完成（150/150），5.047 s 即 29.7 fps，稳态帧间隔 33.333 ms，四路首帧
+时间戳偏差约 15 µs 以内；取流期间无 VI/CSI 错误。
+
+### 5. 回滚
+
+```bash
+sudo ./driver/uninstall.sh
+sudo reboot
+```
+
+回滚优先恢复安装前快照（含原模块、dtbo、`extlinux.conf` 和开机初始化文件），
+停用并移除开机服务，清理 ISX031 overlay；不会 `rmmod`/重载 `nv_max96712`、
+`nv_max9295d` 或执行 sysfs unbind/rebind。详见
+[driver/README.md](Jetson%20AGX%20Orin%20Devkit/GMSL/单目isx031/driver/README.md)。
+
+---
+
 ## 常见问题
 
 | 现象 | 处理 |
 |---|---|
-| `preflight.sh` 报内核 / L4T 不匹配 | Thor 包与 JetPack 7.x（L4T R39.2.1 / 内核 `6.8.12-1021-tegra`）绑定；Orin 四目 OG02B10 绑定 L4T R39.2.2 / 内核 `6.8.12-1029-tegra`；升级后需重新获取对应版本 |
+| `preflight.sh` 报内核 / L4T 不匹配 | Thor 包与 JetPack 7.x（L4T R39.2.1 / 内核 `6.8.12-1021-tegra`）绑定；Orin 四目 OG02B10/ISX031 绑定 L4T R39.2.2 / 内核 `6.8.12-1029-tegra`；升级后需重新获取对应版本 |
 | 无 `/dev/video0/1` | 执行 `driver/install.sh` 后重启，再 `load_modules.sh` |
 | `install.sh` 拒绝执行 | 先跑 `sudo ./install.sh --check` 看具体哪项版本不符 |
 | `libdepth_sdk.so: cannot open shared object file` | 用 `start_depth_ros.sh` 启动，或手动 `export LD_LIBRARY_PATH=$PWD/sdk/lib` |
@@ -544,6 +635,11 @@ sudo reboot
 | Orin 板端没有 `v4l2-ctl` | `v4l2-ctl` 为可选工具，`preflight.sh` 给出 1 项 WARN 属正常；可安装 `v4l2-utils` 或用其他 V4L2 程序验证 |
 | Orin OG02B10 报 `Invalid module format` | 本包 `.ko` 绑定内核 `6.8.12-1029-tegra`；内核/L4T 升级后需重编，不要用 `--force` 硬装 |
 | Orin OG02B10 四路不同步 | 模组自由运行，本包不订阅 FSYNC，不保证跨路曝光同步 |
+| Orin 四目 ISX031 没有 `/dev/video0..3` | 确认 `DEFAULT isx031`，且 `LABEL isx031` 同时含 `FDT` 和 ISX031 overlay；查看 `systemctl status zscamera-isx031-init.service` 与 dmesg；不要重载 serdes 驱动 |
+| Orin 四目 ISX031 只有部分节点 | 检查四条 GMSL link（`0x1/0x2/0x4/0x8`）、模组供电和线束；不要重载 serdes 驱动 |
+| Orin 四目 ISX031 FSYNC/同步异常 | 确认 dmesg 有 `deser FSYNC period 33333000 ns (833325 xtal cycles), GPIO ID 8` 和并发时 4 个 user；同步由 MAX96712 内部产生，无需外部触发 |
+| Orin 四目 ISX031 首帧全灰 / 初期帧率低 | 跳过首帧（取第 2 帧以后）；上电 AE 收敛阶段可能瞬态低于 30 fps，150 帧连续测试稳态为 30 fps（33.333 ms） |
+| Orin 四目 ISX031 报 `Invalid module format` | 本包 `.ko` 绑定内核 `6.8.12-1029-tegra`；内核/L4T 升级后需重编，不要用 `--force` 硬装 |
 | 双目/四目 OG02D10、ISX031、OG02B10 能否同时出流 | 不能；共用所在板的 MAX96712 `0x6b`（Thor I2C12 / Orin i2c-2），需按启动项选一种 |
 
 ## 相关仓库

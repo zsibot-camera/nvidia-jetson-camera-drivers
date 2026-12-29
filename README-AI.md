@@ -9,12 +9,13 @@
 > - 不要跨平台混用 Orin / Thor 的包、TensorRT engine、标定；
 > - 不要同时启用双目/四目 OG02D10、OG02B10、ISX031 相机 overlay，一个启动周期只能一种相机拓扑；
 > - Orin OG02B10 不要绕过 `zscamera-og02b10-init.service` 直接 probe sensor（需先打开 0x70/0x77 电源开关）；
+> - Orin ISX031 不要绕过 `zscamera-isx031-init.service` 直接 probe sensor（同样需先打开 0x70/0x77 电源开关）；
 > - 不要在日志/命令里写入密码、token；
 > - 需要 `sudo reboot` 时先告诉用户，让用户确认。
 
 本仓库面向 **Jetson AGX Thor Devkit + GMSL 双目 OG02D10 / 四目 ISX031 /
 四目 OG02B10 / 四目 OG02D10（MAX96717F）**，以及 **Jetson AGX Orin Devkit +
-GMSL 四目 OG02B10**。其他平台/模组（如 Orin NX、RV1126B）请使用对应仓库/交付包。
+GMSL 四目 OG02B10 / 四目 ISX031**。其他平台/模组（如 Orin NX、RV1126B）请使用对应仓库/交付包。
 
 > **注意**：本文件只覆盖 **[ZSCamera SDK 1.0.4](https://github.com/zsibot-camera/ZSCamera_sdk/releases/tag/v1.0.4)**
 > 与 ZSViewer 2.1.4。该 SDK 支持 RV1126B / Orin NX / AGX Thor（本版发布
@@ -33,6 +34,7 @@ GMSL 四目 OG02B10**。其他平台/模组（如 Orin NX、RV1126B）请使用�
 | 在 Thor 上看四路 OG02B10 彩色出流 | Thor 板端 | 直接 clone 本仓库，按 `单目og02b10/README.md` 装 driver |
 | 在 Thor 上看四路 OG02D10（MAX96717F）彩色出流 | Thor 板端 | 直接 clone 本仓库，按 `单目og02d10/README.md` 装 driver |
 | 在 Orin 上看四路 OG02B10 彩色出流 | Orin 板端（AGX Orin Devkit） | 直接 clone 本仓库，按 `Jetson AGX Orin Devkit/GMSL/单目og02b10/README.md` 装 driver |
+| 在 Orin 上看四路 ISX031 彩色出流 | Orin 板端（AGX Orin Devkit） | 直接 clone 本仓库，按 `Jetson AGX Orin Devkit/GMSL/单目isx031/README.md` 装 driver |
 | 在 Linux 上位机看图像/点云/录像 | Ubuntu 22.04+ x86_64 | `ZSViewer-2.1.4-amd64.deb` 或 AppImage（独立仓库） |
 | 在 Windows 上位机看图像/点云/录像 | Windows 10/11 x64 | `ZSViewer-2.1.4-windows-x64-setup.exe`（独立仓库） |
 | 只想快速验证相机出流 | Thor 板端 | `zscamera-runtime-1.0.4-linux-aarch64-agx-thor.tar.gz` 里的 `zscamera_stream` |
@@ -316,6 +318,51 @@ done
 开机服务正常日志应含两次 `MPQ77240FS ... (readback: 0x0f)`、
 `nv_max96712 bound to 2-006b` 和 `done`（`journalctl -u zscamera-og02b10-init.service -b`）。
 
+### 4.9 Orin 四目 ISX031 驱动（彩色，可选）
+
+Jetson AGX Orin Devkit 上四路 1920×1536 YUYV422，约 30 fps，同时出流；同步由
+MAX96712 内部 FSYNC 30 Hz（GPIO ID 8）经 GMSL2 backchannel 到串行器 MFP8 产生，
+不需要外部触发引脚。只做彩色出流，不需要深度 SDK、ROS2 或 TensorRT。
+**不要与 OG02B10/OG02D10/MAX96712 overlay 同时启用**，它们共用 MAX96712
+（0x6b / i2c-2）；若此前装过其他 Orin 相机包，建议先执行其 `uninstall.sh` 并重启。
+
+> 本包自带 `serdes_core` / `nv_max96712` / `nv_max96717` / `nv_isx031_single`
+> 四个模块，必须同批安装，且与内核 `6.8.12-1029-tegra`、L4T R39.2.2 绑定。
+> 安装会启用 `zscamera-isx031-init.service`：开机等待 `/dev/i2c-2`，向
+> MPQ77240FS 0x70/0x77 写 0x01=0x0F 并回读，再加载驱动；不要绕过该服务手工
+> probe sensor。不要重载 `nv_max96712` / `nv_max9295d` 或 sysfs unbind/rebind。
+
+```bash
+git clone https://github.com/zsibot-camera/nvidia-jetson-camera-drivers.git
+cd "nvidia-jetson-camera-drivers/Jetson AGX Orin Devkit/GMSL/单目isx031"
+./preflight.sh
+./driver/install.sh --check
+sudo ./driver/install.sh
+```
+
+安装脚本会备份原文件和 `extlinux.conf`，安装 4 个 `.ko`、dtbo、开机初始化服务及
+modprobe 黑名单，维护 `LABEL isx031`（匹配本板 FDT + ISX031 overlay）并设为
+`DEFAULT isx031`；已有 `LABEL max96712` 和 `LABEL primary` 保持可回退。安装脚本
+会提示需要重启；**由用户确认后执行 `sudo reboot`**。
+
+重启后：
+
+```bash
+cd "nvidia-jetson-camera-drivers/Jetson AGX Orin Devkit/GMSL/单目isx031"
+sudo ./driver/load_modules.sh
+for d in /dev/video0 /dev/video1 /dev/video2 /dev/video3; do
+    v4l2-ctl -d "$d" --get-fmt-video
+done
+```
+
+预期：4 个名称含 `isx031sgl` 的视频节点，均为 1920×1536、YUYV，每帧
+5,898,240 字节；四路并发各 30 帧时，每个文件 176,947,200 字节。板端缺少可选
+`v4l2-ctl` 时 `preflight.sh` 给出 1 项 WARN、退出码 0，可用其他 V4L2 程序验证。
+开机服务正常日志应含两次 `MPQ77240FS ... (readback: 0x0f)`、
+`nv_max96712 bound to 2-006b`、四条 `isx031 sensor 2-001x bound` 和 `done`
+（`journalctl -u zscamera-isx031-init.service -b`）。四路同步由内部 FSYNC 提供，
+dmesg 应出现 `deser FSYNC period 33333000 ns (833325 xtal cycles), GPIO ID 8`。
+
 ## 5. 连接与验证
 
 ### 5.1 ZSViewer 连接 Thor
@@ -426,6 +473,32 @@ for f in /sys/class/video4linux/video*/name; do
 done
 ```
 
+### 5.8 Orin 四目 ISX031 四路出流
+
+```bash
+for i in 0 1 2 3; do
+    v4l2-ctl -d "/dev/video$i" \
+        --set-fmt-video=width=1920,height=1536,pixelformat=YUYV \
+        --stream-mmap --stream-count=30 --stream-to="/tmp/cam$i.yuv" &
+done
+wait
+ls -l /tmp/cam*.yuv
+```
+
+预期：四个文件均为 176,947,200 字节（30 × 5,898,240），四路图像内容不同。
+节点名应为 `vi-output, isx031sgl 2-0014/0013/0012/0011`，`/dev/video0..3`
+对应 VC3/VC2/VC1/VC0。冷启动或单路首次取流首帧可能为平场，验收/抓图请跳过首帧；
+同步为 MAX96712 内部 FSYNC 30 Hz（GPIO ID 8）。
+
+板端缺少可选 `v4l2-ctl` 时，可用下列命令确认节点，并用板端其他 V4L2 采集程序
+验证格式与取流：
+
+```bash
+for f in /sys/class/video4linux/video*/name; do
+    echo "$f: $(cat "$f")"
+done
+```
+
 ## 6. 排障
 
 | 现象 | 先检查 | 处理 |
@@ -447,6 +520,11 @@ done
 | Orin 板端没有 `v4l2-ctl` | 可选工具 | `preflight.sh` 的 1 项 WARN 属正常；可安装 `v4l2-utils` 或用其他 V4L2 程序验证 |
 | Orin OG02B10 报 `Invalid module format` | 内核 / L4T 绑定 | 本包绑定内核 `6.8.12-1029-tegra` / L4T R39.2.2；升级后需重编，不要用 `--force` 硬装 |
 | Orin OG02B10 四路不同步 | 出流模式 | 模组自由运行，不订阅 FSYNC；需要同步请改用硬件同步模组 |
+| Orin 四目 ISX031 无 `/dev/video0..3` | 主启动项 / 开机服务 | 确认 `DEFAULT isx031` 且 `LABEL isx031` 同时含 `FDT` 和 ISX031 overlay；查看 `systemctl status zscamera-isx031-init.service` 与 dmesg |
+| Orin 四目 ISX031 只有部分节点 | GMSL 链路 / 模组供电 | 检查四条 link（0x1/0x2/0x4/0x8）和 0x70/0x77 回读；**不要**重载 serdes 驱动 |
+| Orin 四目 ISX031 FSYNC/同步异常 | FSYNC 配置 | 确认 dmesg 有 `deser FSYNC period 33333000 ns (833325 xtal cycles), GPIO ID 8`，并发时 trigger 用户数到 4；同步由内部 FSYNC 提供 |
+| Orin 四目 ISX031 首帧全灰 / 初期帧率低 | 上电 AE 收敛 | 跳过首帧；并发 150 帧稳态 30 fps（33.333 ms），初期瞬态低于 30 fps 属正常 |
+| Orin 四目 ISX031 报 `Invalid module format` | 内核 / L4T 绑定 | 本包绑定内核 `6.8.12-1029-tegra` / L4T R39.2.2；升级后需重编，不要用 `--force` 硬装 |
 | 四目 OG02D10 无 `/dev/video0..3` | 主启动项 overlay | 只保留 OG02D10 四目 overlay；重启后执行 `driver/load_modules.sh` |
 | 四目 OG02D10 只有部分节点 | GMSL 链路/模组供电 | 检查线束和 link lock；**不要**重载 serdes 驱动 |
 | OG02D10 报 `disagrees about version of symbol serdes_` | 模块是否同批 | 用本包 `driver/install.sh` 四件一起重装后重启 |
@@ -469,6 +547,7 @@ done
 | 四目 ISX031 驱动 | 首版 2026-11-18（内核 `6.8.12-1021-tegra`） |
 | 四目 OG02B10 驱动 | 首版 2026-11-19（内核 `6.8.12-1021-tegra`） |
 | Orin 四目 OG02B10 驱动 | 首版 2026-12-29（L4T R39.2.2，内核 `6.8.12-1029-tegra`） |
+| Orin 四目 ISX031 驱动 | 首版 2026-12-29（L4T R39.2.2，内核 `6.8.12-1029-tegra`） |
 | 四目 OG02D10 驱动 | 首版 2026-11-19（内核 `6.8.12-1021-tegra`，MAX96712 + MAX96717F） |
 | ZSViewer | 2.1.4 |
 | UVDP | v2（TCP 9600） |
@@ -491,5 +570,9 @@ done
 - `Jetson AGX Orin Devkit/GMSL/单目og02b10/driver/README.md`：Orin 四目 OG02B10 安装细节与排障。
 - `Jetson AGX Orin Devkit/GMSL/单目og02b10/docs/VERSION.md`：Orin 四目 OG02B10 版本矩阵与兼容性。
 - `Jetson AGX Orin Devkit/GMSL/单目og02b10/docs/VERIFICATION.md`：Orin 四目 OG02B10 上板验证记录。
+- `Jetson AGX Orin Devkit/GMSL/单目isx031/README.md`：Orin 四目 ISX031 驱动安装与出流。
+- `Jetson AGX Orin Devkit/GMSL/单目isx031/driver/README.md`：Orin 四目 ISX031 安装细节与排障。
+- `Jetson AGX Orin Devkit/GMSL/单目isx031/docs/VERSION.md`：Orin 四目 ISX031 版本矩阵与兼容性。
+- `Jetson AGX Orin Devkit/GMSL/单目isx031/docs/VERIFICATION.md`：Orin 四目 ISX031 上板验证记录。
 - ZSViewer 的机器可读说明与 `install.sh` 在独立仓库
   [ZSViewer-delivery](https://github.com/zsibot-camera/ZSViewer-delivery)。
