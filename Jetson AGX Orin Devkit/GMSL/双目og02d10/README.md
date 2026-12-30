@@ -217,7 +217,9 @@ zscamera-og02d10-dual-init.service（开机 oneshot）
 
 **供电警告**：外部适配器必须使用 **12V**。19V 会超过 MPQ77240FS 输入过压
 保护阈值（约 17V），关断 PoC 输出，导致模组不上电。外部电源重新上电会把
-MPQ77240FS 开关寄存器复位为 `0x00`，需重新执行开机初始化/整机重启恢复。
+MPQ77240FS 开关寄存器复位为 `0x00`，同时模组/串行器已掉电重启；此时驱动仍
+处于绑定状态，仅重跑初始化脚本只能恢复寄存器回读，无法让 sensor 重新 probe
+（实测两路仍为 0/5 帧），需整机重启由开机服务重新完成供电与 probe。
 
 ## 6. FSYNC 同步
 
@@ -257,7 +259,7 @@ MAX96712 内部 FSYNC 30 Hz（25 MHz 晶振，GPIO ID 8）
 | 双路并发 | 每路 150 帧全部完成（150/150），29.7 fps；首帧时间戳偏差约 17 µs；取流验证期间 `corr_err` / `CHANSEL_FAULT` / `PIXEL_SHORT_LINE` 计数为 0 |
 | 图像 | 两路抓帧转 PNG 后确认真实双目视图且内容不同（Y 均值 100.33 / 104.26，亮度平均绝对差 30.29） |
 
-完整证据见 [docs/VERIFICATION.md](docs/VERIFICATION.md)。
+完整证据见 [docs/VERIFICATION.md](docs/VERIFICATION.md)；2026-12-30 18:00 外部断电恢复后复验记录见第 10 节。
 
 ## 8. 回滚
 
@@ -283,7 +285,7 @@ unbind/rebind。
 | 只有 0 个或 1 个节点 | 检查 GMSL link 是否锁定（预期 `link 0x4 locked`）、0x70/0x77 回读、模组 12V 供电与同轴线；不要重载 serdes 驱动 |
 | 开机服务日志报 `MPQ77240FS ... did not accept` | 检查 `/dev/i2c-2`、`i2ctransfer` 是否可用、0x70/0x77 供电开关和模组供电；不要绕过初始化直接反复加载 |
 | 供电为 19V 或 PoC 输出关闭 | 必须改用 **12V** 外部供电；19V 触发 MPQ77240FS 输入过压保护（约 17V）关断输出 |
-| 外部 12V 重新上电后读回 `0x00`、两路停帧 | MPQ77240FS 开关被电源循环复位；重新执行 `/usr/local/sbin/zscamera-og02d10-dual-init.sh` 或重启整机，不要重载 serdes 驱动 |
+| 外部 12V 重新上电后读回 `0x00`、两路停帧 | MPQ77240FS 被电源循环复位且模组掉电；仅重跑初始化脚本无法恢复已绑定 sensor 状态（实测仍 0/5 帧），需整机重启由开机服务重新 probe；不要重载 serdes 驱动 |
 | 节点在但取流超时 | 检查是否有其他进程占用（`fuser /dev/video0 /dev/video1`）；确认模组已上电（MPQ 回读 `0x0f`）和 FSYNC 日志；看 dmesg 的 CSI/VI 错误 |
 | 取流前 5 帧帧率约 21 fps | 上电/启动初期瞬态；连续 150 帧稳态为 29.7 fps，属正常 |
 | 开机日志出现 `debugfs: Directory 'og02d10_a' with parent '/' already present!` | 已知无害日志；两个 sensor 均正常绑定并出流 |

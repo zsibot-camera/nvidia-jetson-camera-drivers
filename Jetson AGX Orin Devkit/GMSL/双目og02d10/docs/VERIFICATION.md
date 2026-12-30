@@ -201,9 +201,10 @@ debugfs: Directory 'og02d10_a' with parent '/' already present!
   （约 17V）并关闭 PoC 输出；
 - 开机服务仅在启动时向 0x70/0x77 写 `0x01=0x0F` 并回读 `0x0f`；
 - 验证结束后对外部 12V 电源重新上电，读取 0x70/0x77 寄存器 0x01 回到
-  `0x00`，PoC 输出关闭；此时需重新执行开机初始化脚本或整机重启恢复，
-  仅重启采集程序无法恢复。该现象属外部电源循环后的预期状态，不涉及
-  serdes 驱动重载或解绑。
+  `0x00`，PoC 输出关闭；模组/串行器同时掉电重启，驱动仍保持绑定状态。
+  仅重跑初始化脚本只能恢复寄存器回读，无法让 sensor 重新 probe（2026-12-30
+  18:00 复验实测两路仍为 0/5 帧），需整机重启恢复；该现象属外部电源循环后的
+  预期状态，不涉及 serdes 驱动重载或解绑。恢复复验见第 10 节。
 
 ### 7.5 `i2cdetect` / `i2ctransfer` 表现
 
@@ -284,3 +285,38 @@ sudo ./driver/load_modules.sh
 `/dev/video1` = `2-0020`）；`preflight.sh` 在复检时给出 WARN（测试板缺少可选
 `v4l2-ctl`，且节点被复检时仍在运行的采集进程占用），0 项 FAIL、退出码 0
 （`--strict` 会因告警而失败，属预期）。这些只读命令不会修改板端配置。
+
+## 10. 2026-12-30 18:00 外部断电恢复复验
+
+验证后的外部 12V 电源循环使 MPQ77240FS `0x70/0x77` 的 `reg 0x01` 回到 `0x00`，
+驱动仍保持绑定。停止卡住的采集进程并释放节点后，重新执行
+`zscamera-og02d10-dual-init.sh`，`0x70/0x77` 回读恢复 `0x0f`，但两路各 5 帧测试
+均为 0/5（poll timeout）。说明外部电源循环后仅重跑初始化脚本不能恢复已绑定
+sensor 的 probe/链路状态，需要整机重启。
+
+用户确认后执行 `sudo reboot`（启动时间 `2026-12-30 18:00:17`）。重启后未手工
+执行 `gpioset`、`modprobe` 或 `i2ctransfer`：
+
+- `zscamera-og02d10-dual-init.service` 为 enabled/active；18:00:36–18:00:41 日志
+  含两次 `MPQ77240FS ... (readback: 0x0f)`、`nv_max96712 bound to 2-006b`、
+  `nv_max9295d bound to 2-0040`、`og02d10 sensor 2-0020 bound`、
+  `og02d10 sensor 2-0030 bound` 和 `done`；
+- `0x70/0x77` 均回读 `0x0f`；节点 `/dev/video0` = `vi-output, og02d10 2-0030`、
+  `/dev/video1` = `vi-output, og02d10 2-0020`；`DEFAULT og02d10dual`，
+  `LABEL og02d10dual` 仅启用双目 OG02D10 overlay；
+- dmesg 含 `link 0x4 locked, lock time 0ms`、
+  `port2 pipe0/pipe1 ... dst_vc0/dst_vc1`；
+- 交付包板端只读复检：`sha256sum -c checksums.txt` 17 项全部 OK；
+  `preflight.sh` 0 FAIL / 1 WARN（仅缺可选 `v4l2-ctl`）；`install.sh --check`
+  返回 0；`load_modules.sh` 返回 0；
+- 双路并发各 150 帧：两路均 150/150，5061 ms，29.6 fps；首帧时间戳
+  `310.915316`（video0）与 `310.915298`（video1），偏差约 18 µs；共 300 个
+  帧文件，每个 4,915,200 字节；dmesg
+  `corr_err|CHANSEL_FAULT|PIXEL_SHORT_LINE` 计数为 0；FSYNC 日志出现
+  `deser FSYNC trigger on (2 user(s))`；
+- 第 0 帧图像统计：video0 Y 均值 144.24 / 标准差 62.06，U 均值 87.31 / V 均值
+  124.73；video1 Y 均值 113.26 / 标准差 55.34，U 均值 92.27 / V 均值 123.79；
+  Y 平面平均绝对差 48.24、整帧字节平均绝对差 27.82，两路图像内容不同且非黑帧。
+
+结论：外部 12V 电源循环后需整机重启恢复；重启后开机服务自动完成供电和驱动
+probe，双路出流、FSYNC 同步与双路并发取流均正常。

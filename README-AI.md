@@ -618,7 +618,7 @@ done
 | Orin 双目 OG02D10 无 `/dev/video0/1` | 主启动项 / 开机服务 | 确认 `DEFAULT og02d10dual` 且 `LABEL og02d10dual` 同时含 `FDT` 和双目 OG02D10 overlay；查看 `systemctl status zscamera-og02d10-dual-init.service` 与 dmesg |
 | Orin 双目 OG02D10 只有 1 路节点 | GMSL 链路 / 模组供电 | 检查单条 link 是否锁定 link C / link-port 2（`link 0x4 locked`）、0x70/0x77 回读和外部 12V；**不要**重载 serdes 驱动 |
 | Orin 双目 OG02D10 FSYNC/同步异常 | FSYNC 配置 | 确认 dmesg 有 `deser FSYNC period 33333000 ns (833325 xtal cycles), GPIO ID 8`，并发时 trigger 用户数到 2；同步由内部 FSYNC 提供 |
-| Orin 双目 OG02D10 外部 12V 重新上电后停帧 | MPQ77240FS 复位 | 0x70/0x77 回到 `0x00`；重新执行 `/usr/local/sbin/zscamera-og02d10-dual-init.sh` 或整机重启恢复，不要重载 serdes 驱动 |
+| Orin 双目 OG02D10 外部 12V 重新上电后停帧 | MPQ77240FS 复位 | 0x70/0x77 回到 `0x00` 且模组掉电；仅重跑初始化脚本只能恢复寄存器回读，无法让已绑定 sensor 重新 probe，需整机重启由开机服务恢复，不要重载 serdes 驱动 |
 | Orin 适配器 19V 供电不亮 / 无节点 | MPQ77240FS OVP | 19V 触发约 17V 输入过压保护关断 PoC；外部供电必须用 12V |
 | Orin 双目 OG02D10 初期帧率低 / `debugfs` 日志 | 上电瞬态 / 已知无害日志 | 前 5 帧约 21 fps，连续 150 帧稳态 29.7 fps；`debugfs: Directory 'og02d10_a' ... already present!` 属正常 |
 | Orin 双目 OG02D10 节点顺序与预期相反 | Linux 节点分配 | 实测 video0=`2-0030`（VC1/B）、video1=`2-0020`（VC0/A）；以节点名为准 |
