@@ -1,0 +1,13 @@
+[Unit]
+Description=ZSCamera AGX Orin OG02D10 dual stereo camera bring-up
+Documentation=file:///usr/local/sbin/zscamera-og02d10-dual-init.sh
+After=local-fs.target systemd-udevd.service systemd-udev-trigger.service systemd-modules-load.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/zscamera-og02d10-dual-init.sh
+RemainAfterExit=yes
+TimeoutStartSec=150
+
+[Install]
+WantedBy=multi-user.target
